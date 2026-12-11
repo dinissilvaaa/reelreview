@@ -1,92 +1,74 @@
-// ============================================================================
-// controllers/userController.ts
-// Admin panel endpoints to manage user accounts.
-// All routes are protected by `protect` + `adminOnly` (routes/userRoutes.ts).
-// ============================================================================
+import type { NextFunction, Request, Response } from 'express';
+import type { Types } from 'mongoose';
+import { User } from '../models/User';
+import { Review } from '../models/Review';
+import { isUserRole } from '../constants/roles';
+import { HttpError } from '../utils/HttpError';
+import { toPublicUser } from '../utils/serializers';
+import { updateMovieRating } from '../utils/movieStats';
+import { getAuthUser } from '../middleware/auth';
 
-import type { NextFunction, Request, Response } from 'express'; // Express types
-import type { Types } from 'mongoose'; // ObjectId type
-import { User } from '../models/User'; // User model
-import { Review } from '../models/Review'; // Review model
-import { isUserRole } from '../constants/roles'; // Role validation
-import { HttpError } from '../utils/HttpError'; // Error with HTTP status
-import { toPublicUser } from '../utils/serializers'; // Removes private fields
-import { updateMovieRating } from '../utils/movieStats'; // Average rating recalculation
-import { getAuthUser } from '../middleware/auth'; // Reads req.user safely
-
-/**
- * GET /api/users  (admin)
- * Every user with the number of reviews they wrote.
- * 200 -> { users }
- */
+// GET /api/users (admin)
 export async function getUsers(_req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const [users, reviewCounts] = await Promise.all([
-      User.find().sort({ createdAt: -1 }), // Newest accounts first
+      User.find().sort({ createdAt: -1 }),
       Review.aggregate<{ _id: Types.ObjectId; count: number }>([
-        { $group: { _id: '$user', count: { $sum: 1 } } }, // Count reviews per user
+        { $group: { _id: '$user', count: { $sum: 1 } } },
       ]),
     ]);
 
-    const countByUser = new Map(reviewCounts.map((row) => [row._id.toString(), row.count])); // userId -> count
+    const countByUser = new Map(reviewCounts.map((row) => [row._id.toString(), row.count]));
 
     res.status(200).json({
       users: users.map((user) => ({
-        ...toPublicUser(user), // Safe public fields
-        reviewCount: countByUser.get(user._id.toString()) ?? 0, // 0 when the user has no reviews
+        ...toPublicUser(user),
+        reviewCount: countByUser.get(user._id.toString()) ?? 0,
       })),
-    }); // 200 OK
+    });
   } catch (error) {
-    next(error); // Let the error handler build the response
+    next(error);
   }
 }
 
-/**
- * PATCH /api/users/:id/role  (admin)
- * Body: { role: 'user' | 'admin' }
- * 200 -> { user }   400 -> invalid role / own account   404 -> not found
- */
+// PATCH /api/users/:id/role (admin)
 export async function updateUserRole(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const admin = getAuthUser(req); // The admin making the change
-    const role: unknown = req.body?.role; // Requested role
+    const admin = getAuthUser(req);
+    const role: unknown = req.body?.role;
 
-    if (!isUserRole(role)) throw new HttpError(400, 'Role must be "user" or "admin"'); // Unknown role
+    if (!isUserRole(role)) throw new HttpError(400, 'Role must be "user" or "admin"');
     if (req.params.id === admin.id) throw new HttpError(400, 'You cannot change your own role'); // Avoid locking yourself out
 
     const user = await User.findByIdAndUpdate(
-      req.params.id, // Which user
-      { role }, // What to change
-      { returnDocument: 'after', runValidators: true }, // Return the updated document and validate it
+      req.params.id,
+      { role },
+      { returnDocument: 'after', runValidators: true },
     );
-    if (!user) throw new HttpError(404, 'User not found'); // No such user
+    if (!user) throw new HttpError(404, 'User not found');
 
-    res.status(200).json({ user: toPublicUser(user) }); // 200 OK
+    res.status(200).json({ user: toPublicUser(user) });
   } catch (error) {
-    next(error); // Let the error handler build the response
+    next(error);
   }
 }
 
-/**
- * DELETE /api/users/:id  (admin)
- * Deletes the account and all its reviews, then fixes the affected ratings.
- * 200 -> { message, id }   400 -> own account   404 -> not found
- */
+// DELETE /api/users/:id (admin)
 export async function deleteUser(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const admin = getAuthUser(req); // The admin making the change
-    if (req.params.id === admin.id) throw new HttpError(400, 'You cannot delete your own account'); // Safety rule
+    const admin = getAuthUser(req);
+    if (req.params.id === admin.id) throw new HttpError(400, 'You cannot delete your own account');
 
-    const user = await User.findById(req.params.id); // Load the user
-    if (!user) throw new HttpError(404, 'User not found'); // No such user
+    const user = await User.findById(req.params.id);
+    if (!user) throw new HttpError(404, 'User not found');
 
-    const movieIds: Types.ObjectId[] = await Review.distinct('movie', { user: user._id }); // Movies this user reviewed
-    await Review.deleteMany({ user: user._id }); // Remove their reviews
-    await Promise.all(movieIds.map((movieId) => updateMovieRating(movieId))); // Recalculate those movies' ratings
-    await user.deleteOne(); // Remove the account
+    const movieIds: Types.ObjectId[] = await Review.distinct('movie', { user: user._id });
+    await Review.deleteMany({ user: user._id });
+    await Promise.all(movieIds.map((movieId) => updateMovieRating(movieId)));
+    await user.deleteOne();
 
-    res.status(200).json({ message: 'User deleted successfully', id: user._id }); // 200 OK
+    res.status(200).json({ message: 'User deleted successfully', id: user._id });
   } catch (error) {
-    next(error); // Let the error handler build the response
+    next(error);
   }
 }

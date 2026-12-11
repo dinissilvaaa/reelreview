@@ -1,18 +1,12 @@
-// ============================================================================
-// pages/RegisterPage.tsx
-// Sign-up form. On success the user is logged in automatically.
-// ============================================================================
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { getErrorMessage } from '../api/client';
+import { FormField } from '../components/FormField';
+import { Alert } from '../components/Alert';
+import { hasErrors, validateRegister, type FieldErrors, type RegisterValues } from '../utils/validation';
 
-import { useState, type ChangeEvent, type FormEvent } from 'react'; // React hooks + event types
-import { Link, Navigate, useNavigate } from 'react-router-dom'; // Navigation
-import { useAuth } from '../hooks/useAuth'; // register()
-import { useDocumentTitle } from '../hooks/useDocumentTitle'; // Tab title
-import { getErrorMessage } from '../api/client'; // Error -> text
-import { FormField } from '../components/FormField'; // Label + input + error
-import { Alert } from '../components/Alert'; // Message box
-import { hasErrors, validateRegister, type FieldErrors, type RegisterValues } from '../utils/validation'; // Validation
-
-// Field definitions, so the four inputs can be rendered with one .map()
 const FIELDS: { name: keyof RegisterValues; label: string; type: string; autoComplete: string; hint?: string }[] = [
   { name: 'username', label: 'Username', type: 'text', autoComplete: 'username', hint: 'Shown next to your reviews' },
   { name: 'email', label: 'Email', type: 'email', autoComplete: 'email' },
@@ -21,78 +15,71 @@ const FIELDS: { name: keyof RegisterValues; label: string; type: string; autoCom
 ];
 
 export function RegisterPage() {
-  useDocumentTitle('Sign up'); // Tab title
-  const { user, register } = useAuth(); // Auth state + action
-  const navigate = useNavigate(); // Redirect after sign-up
+  useDocumentTitle('Sign up');
+  const { user, register } = useAuth();
+  const navigate = useNavigate();
 
-  const [values, setValues] = useState<RegisterValues>({ username: '', email: '', password: '', confirmPassword: '' }); // Form values
-  const [errors, setErrors] = useState<FieldErrors<RegisterValues>>({}); // Field errors
-  const [serverError, setServerError] = useState(''); // API error
-  const [submitting, setSubmitting] = useState(false); // Request in progress?
+  const [values, setValues] = useState<RegisterValues>({ username: '', email: '', password: '', confirmPassword: '' });
+  const [errors, setErrors] = useState<FieldErrors<RegisterValues>>({});
+  const [serverError, setServerError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  if (user) return <Navigate to="/" replace />; // Already logged in -> go home
+  if (user) return <Navigate to="/" replace />;
 
-  // Shared input handler (uses the "name" attribute)
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = event.target; // Field + value
-    setValues((previous) => ({ ...previous, [name]: value })); // Update one field
-    setErrors((previous) => ({ ...previous, [name]: undefined })); // The user is fixing it -> hide its old error
+    const { name, value } = event.target;
+    setValues((previous) => ({ ...previous, [name]: value }));
+    setErrors((previous) => ({ ...previous, [name]: undefined }));
   };
 
-  // Submit: validate -> register -> go home
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault(); // No page reload
-    const validation = validateRegister(values); // Client-side checks
-    setErrors(validation); // Show/clear errors
-    if (hasErrors(validation)) return; // Stop if invalid
+    event.preventDefault();
+    const validation = validateRegister(values);
+    setErrors(validation);
+    if (hasErrors(validation)) return;
 
-    setSubmitting(true); // Disable the button
-    setServerError(''); // Clear old errors
+    setSubmitting(true);
+    setServerError('');
     try {
-      await register(values.username.trim(), values.email.trim(), values.password); // POST /api/auth/register
-      navigate('/', { replace: true }); // Logged in -> home page
+      await register(values.username.trim(), values.email.trim(), values.password);
+      navigate('/', { replace: true });
     } catch (error) {
-      setServerError(getErrorMessage(error)); // e.g. "This email is already registered"
+      setServerError(getErrorMessage(error));
     } finally {
-      setSubmitting(false); // Re-enable the button
+      setSubmitting(false);
     }
   };
 
   return (
     <div className="mx-auto max-w-md">
       <form onSubmit={handleSubmit} className="card space-y-5" noValidate>
-        {/* Heading */}
         <div>
           <h1 className="text-2xl font-bold text-white">Create your account</h1>
           <p className="mt-1 text-sm text-slate-400">Join ReelReview and start rating movies.</p>
         </div>
 
-        {/* API error */}
         {serverError && <Alert type="error">{serverError}</Alert>}
 
-        {/* The four fields */}
         {FIELDS.map((field) => (
           <FormField key={field.name} id={field.name} label={field.label} error={errors[field.name]} hint={field.hint}>
             <input
-              id={field.name} // Matches the label
-              name={field.name} // Key used by handleChange
-              type={field.type} // text / email / password
-              autoComplete={field.autoComplete} // Browser autofill hint
-              value={values[field.name]} // Controlled input
-              onChange={handleChange} // Update state
-              aria-invalid={Boolean(errors[field.name])} // Accessibility
-              aria-describedby={errors[field.name] ? `${field.name}-error` : undefined} // Link to the error text
+              id={field.name}
+              name={field.name}
+              type={field.type}
+              autoComplete={field.autoComplete}
+              value={values[field.name]}
+              onChange={handleChange}
+              aria-invalid={Boolean(errors[field.name])}
+              aria-describedby={errors[field.name] ? `${field.name}-error` : undefined}
               className={`input ${errors[field.name] ? 'input-error' : ''}`}
             />
           </FormField>
         ))}
 
-        {/* Submit */}
         <button type="submit" className="btn btn-primary w-full" disabled={submitting}>
           {submitting ? 'Creating account...' : 'Sign up'}
         </button>
 
-        {/* Link to login */}
         <p className="text-center text-sm text-slate-400">
           Already have an account?{' '}
           <Link to="/login" className="font-semibold text-amber-300 hover:underline">

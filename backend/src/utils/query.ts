@@ -1,14 +1,9 @@
-// ============================================================================
-// utils/query.ts
-// Small helpers to read query-string values (?search=...&page=2) safely.
-// ============================================================================
-
 /**
  * Returns the value only if it is a plain string, otherwise undefined.
  * Query values can also be arrays (?genre=a&genre=b), which we reject here.
  */
 export function queryString(value: unknown): string | undefined {
-  return typeof value === 'string' ? value : undefined; // Ignore anything that is not a single string
+  return typeof value === 'string' ? value : undefined;
 }
 
 /**
@@ -16,9 +11,9 @@ export function queryString(value: unknown): string | undefined {
  * Invalid or missing values fall back to `fallback`.
  */
 export function parsePositiveInt(value: unknown, fallback: number, max: number): number {
-  const parsed = Number.parseInt(queryString(value) ?? '', 10); // Convert "3" -> 3 (NaN when invalid)
-  if (Number.isNaN(parsed) || parsed < 1) return fallback; // Invalid or too small -> use the default
-  return Math.min(parsed, max); // Never allow more than `max` (protects the database)
+  const parsed = Number.parseInt(queryString(value) ?? '', 10);
+  if (Number.isNaN(parsed) || parsed < 1) return fallback;
+  return Math.min(parsed, max);
 }
 
 /**
@@ -26,5 +21,5 @@ export function parsePositiveInt(value: unknown, fallback: number, max: number):
  * Without this, a search for "(" would crash and a search for ".*" would match everything.
  */
 export function escapeRegex(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // Put a backslash before each special character
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
