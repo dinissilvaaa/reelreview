@@ -1,40 +1,33 @@
-// ============================================================================
-// middleware/auth.ts
-// Authentication (who are you?) and authorization (are you allowed?).
-//   protect   -> requires a valid JWT, attaches req.user
-//   adminOnly -> requires req.user.role === 'admin' (use AFTER protect)
-// ============================================================================
-
-import type { NextFunction, Request, Response } from 'express'; // Express types
-import { User } from '../models/User'; // Used to load the user from the token id
-import { verifyToken } from '../utils/token'; // JWT verification helper
-import { HttpError } from '../utils/HttpError'; // Error with HTTP status
+import type { NextFunction, Request, Response } from 'express';
+import { User } from '../models/User';
+import { verifyToken } from '../utils/token';
+import { HttpError } from '../utils/HttpError';
 
 /**
  * Reads "Authorization: Bearer <token>", verifies it and loads the user.
  * Responds 401 Unauthorized when the token is missing, invalid or expired.
  */
 export async function protect(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const header = req.headers.authorization; // e.g. "Bearer eyJhbGciOi..."
+  const header = req.headers.authorization;
 
   if (!header || !header.startsWith('Bearer ')) {
-    res.status(401).json({ message: 'Not authorized: please log in' }); // No token at all
-    return; // Stop here, do not call next()
+    res.status(401).json({ message: 'Not authorized: please log in' });
+    return;
   }
 
-  const token = header.slice('Bearer '.length).trim(); // Keep only the token part
+  const token = header.slice('Bearer '.length).trim();
 
   try {
-    const { id } = verifyToken(token); // Throws if the signature is wrong or the token expired
-    const user = await User.findById(id); // Load the user (role may have changed since login)
+    const { id } = verifyToken(token);
+    const user = await User.findById(id);
     if (!user) {
-      res.status(401).json({ message: 'Not authorized: this account no longer exists' }); // Deleted account
-      return; // Stop here
+      res.status(401).json({ message: 'Not authorized: this account no longer exists' });
+      return;
     }
-    req.user = { id: user._id.toString(), username: user.username, role: user.role }; // Make the user available to controllers
-    next(); // Continue to the next middleware/controller
+    req.user = { id: user._id.toString(), username: user.username, role: user.role };
+    next();
   } catch {
-    res.status(401).json({ message: 'Not authorized: invalid or expired token' }); // Bad token
+    res.status(401).json({ message: 'Not authorized: invalid or expired token' });
   }
 }
 
@@ -44,10 +37,10 @@ export async function protect(req: Request, res: Response, next: NextFunction): 
  */
 export function adminOnly(req: Request, res: Response, next: NextFunction): void {
   if (req.user?.role !== 'admin') {
-    res.status(403).json({ message: 'Forbidden: admin access required' }); // Logged in, but not allowed
-    return; // Stop here
+    res.status(403).json({ message: 'Forbidden: admin access required' });
+    return;
   }
-  next(); // Admin -> continue
+  next();
 }
 
 /**
@@ -56,5 +49,5 @@ export function adminOnly(req: Request, res: Response, next: NextFunction): void
  */
 export function getAuthUser(req: Request): Express.AuthUser {
   if (!req.user) throw new HttpError(401, 'Not authorized: please log in'); // Should never happen behind `protect`
-  return req.user; // The logged-in user
+  return req.user;
 }
