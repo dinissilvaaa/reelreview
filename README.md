@@ -97,10 +97,10 @@ Wireframes of the main pages:
 
 ```mermaid
 flowchart LR
-    U[Browser<br/>React SPA] -- HTTP --> N[nginx<br/>port 8080]
-    N -- /api, /uploads --> B[Express API<br/>port 5000]
-    B -- Mongoose --> M[(MongoDB)]
-    B --> F[(Poster images)]
+    U["Browser<br/>React SPA"] -- "HTTP" --> N["nginx<br/>port 8080"]
+    N -- "/api, /uploads" --> B["Express API<br/>port 5000"]
+    B -- "Mongoose" --> M[("MongoDB")]
+    B --> F[("Poster images")]
 ```
 
 - **Frontend**: a single-page application. React Router switches pages without reloading, and Axios calls the API.
