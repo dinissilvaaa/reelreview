@@ -1,11 +1,5 @@
-// ============================================================================
-// middleware/validateObjectId.ts
-// Rejects requests whose URL id is not a valid MongoDB ObjectId
-// (e.g. GET /api/movies/abc) with 400 Bad Request, before any database call.
-// ============================================================================
-
-import type { NextFunction, Request, Response } from 'express'; // Express types
-import mongoose from 'mongoose'; // Provides isObjectIdOrHexString()
+import type { NextFunction, Request, Response } from 'express';
+import mongoose from 'mongoose';
 
 /**
  * Factory: validateObjectId('id') checks req.params.id,
@@ -13,11 +7,11 @@ import mongoose from 'mongoose'; // Provides isObjectIdOrHexString()
  */
 export function validateObjectId(paramName: string) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    const value = req.params[paramName]; // Read the URL parameter
+    const value = req.params[paramName];
     if (typeof value !== 'string' || !mongoose.isObjectIdOrHexString(value)) {
-      res.status(400).json({ message: `Invalid ${paramName}: must be a 24-character hexadecimal id` }); // Bad id
-      return; // Stop here
+      res.status(400).json({ message: `Invalid ${paramName}: must be a 24-character hexadecimal id` });
+      return;
     }
-    next(); // Valid id -> continue
+    next();
   };
 }

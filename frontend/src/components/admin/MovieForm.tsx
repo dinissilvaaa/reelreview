@@ -1,122 +1,108 @@
-// ============================================================================
-// components/admin/MovieForm.tsx
-// Create / edit form for a movie (admin panel).
-// Supports uploading a poster image (with live preview) or pasting a URL.
-// ============================================================================
-
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'; // React hooks + event types
-import { FormField } from '../FormField'; // Label + input + error
-import { Poster } from '../Poster'; // Poster preview
-import { Alert } from '../Alert'; // Message box
-import { getErrorMessage } from '../../api/client'; // Error -> text
-import { ALLOWED_POSTER_TYPES, hasErrors, validateMovieForm, type FieldErrors } from '../../utils/validation'; // Validation
-import type { Movie, MovieFormValues } from '../../types'; // Types
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { FormField } from '../FormField';
+import { Poster } from '../Poster';
+import { Alert } from '../Alert';
+import { getErrorMessage } from '../../api/client';
+import { ALLOWED_POSTER_TYPES, hasErrors, validateMovieForm, type FieldErrors } from '../../utils/validation';
+import type { Movie, MovieFormValues } from '../../types';
 
 interface MovieFormProps {
-  genres: string[]; // Every available genre (checkbox chips)
-  movie?: Movie; // Movie being edited (undefined = create mode)
-  onSubmit: (values: MovieFormValues) => Promise<void>; // Parent calls the API; may throw
-  onCancel: () => void; // Close the form
+  genres: string[];
+  movie?: Movie;
+  onSubmit: (values: MovieFormValues) => Promise<void>;
+  onCancel: () => void;
 }
 
 // Converts a movie (or nothing) into form values (inputs work with strings)
 function toFormValues(movie?: Movie): MovieFormValues {
   return {
-    title: movie?.title ?? '', // Title or empty
-    description: movie?.description ?? '', // Synopsis or empty
-    director: movie?.director ?? '', // Director or empty
-    releaseYear: movie ? String(movie.releaseYear) : '', // 2010 -> "2010"
-    durationMinutes: movie?.durationMinutes ? String(movie.durationMinutes) : '', // 148 -> "148"
-    genres: movie?.genres ?? [], // Selected genres
-    posterUrl: movie?.posterUrl ?? '', // Current poster
-    posterFile: null, // No new file yet
+    title: movie?.title ?? '',
+    description: movie?.description ?? '',
+    director: movie?.director ?? '',
+    releaseYear: movie ? String(movie.releaseYear) : '',
+    durationMinutes: movie?.durationMinutes ? String(movie.durationMinutes) : '',
+    genres: movie?.genres ?? [],
+    posterUrl: movie?.posterUrl ?? '',
+    posterFile: null,
   };
 }
 
 export function MovieForm({ genres, movie, onSubmit, onCancel }: MovieFormProps) {
-  const [values, setValues] = useState<MovieFormValues>(() => toFormValues(movie)); // Form values (lazy initial state)
-  const [errors, setErrors] = useState<FieldErrors<MovieFormValues>>({}); // Field errors
-  const [serverError, setServerError] = useState(''); // API error
-  const [submitting, setSubmitting] = useState(false); // Request in progress?
-  const fileInputRef = useRef<HTMLInputElement>(null); // Direct DOM reference to the file input (to reset it)
+  const [values, setValues] = useState<MovieFormValues>(() => toFormValues(movie));
+  const [errors, setErrors] = useState<FieldErrors<MovieFormValues>>({});
+  const [serverError, setServerError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Temporary local URL so the chosen image can be previewed before uploading
   const previewUrl = useMemo(() => (values.posterFile ? URL.createObjectURL(values.posterFile) : ''), [values.posterFile]);
   useEffect(() => {
     return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl); // Free the memory when the preview changes/unmounts
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
 
   // Text inputs and textarea share one handler (keyed by the "name" attribute)
   const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = event.target; // Field + value
-    setValues((previous) => ({ ...previous, [name]: value })); // Update one field
-    setErrors((previous) => ({ ...previous, [name]: undefined })); // The user is fixing it -> hide its old error
+    const { name, value } = event.target;
+    setValues((previous) => ({ ...previous, [name]: value }));
+    setErrors((previous) => ({ ...previous, [name]: undefined }));
   };
 
-  // Add or remove a genre from the selection
   const toggleGenre = (genre: string) => {
-    setErrors((previous) => ({ ...previous, genres: undefined })); // Hide the old genres error
+    setErrors((previous) => ({ ...previous, genres: undefined }));
     setValues((previous) => ({
       ...previous,
       genres: previous.genres.includes(genre)
-        ? previous.genres.filter((item) => item !== genre) // Already selected -> remove
-        : [...previous.genres, genre], // Not selected -> add
+        ? previous.genres.filter((item) => item !== genre)
+        : [...previous.genres, genre],
     }));
   };
 
-  // A file was chosen in the file picker
   const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0] ?? null; // First (only) file, or null
-    setValues((previous) => ({ ...previous, posterFile: file })); // Store it
-    setErrors((previous) => ({ ...previous, posterFile: undefined, posterUrl: undefined })); // Hide old poster errors
+    const file = event.target.files?.[0] ?? null;
+    setValues((previous) => ({ ...previous, posterFile: file }));
+    setErrors((previous) => ({ ...previous, posterFile: undefined, posterUrl: undefined }));
   };
 
-  // Remove the chosen file
   const clearFile = () => {
-    setValues((previous) => ({ ...previous, posterFile: null })); // Forget the file
-    if (fileInputRef.current) fileInputRef.current.value = ''; // Reset the <input type="file"> in the DOM
+    setValues((previous) => ({ ...previous, posterFile: null }));
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // Submit: validate -> parent saves -> parent closes the form
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault(); // No page reload
-    const validation = validateMovieForm(values); // Client-side checks
-    setErrors(validation); // Show/clear errors
-    if (hasErrors(validation)) return; // Stop if invalid
+    event.preventDefault();
+    const validation = validateMovieForm(values);
+    setErrors(validation);
+    if (hasErrors(validation)) return;
 
-    setSubmitting(true); // Disable the buttons
-    setServerError(''); // Clear old errors
+    setSubmitting(true);
+    setServerError('');
     try {
-      await onSubmit(values); // POST or PUT (multipart/form-data)
+      await onSubmit(values);
     } catch (error) {
-      setServerError(getErrorMessage(error)); // Show the problem
-      setSubmitting(false); // Allow another try
+      setServerError(getErrorMessage(error));
+      setSubmitting(false);
     }
   };
 
-  // Helper to build the props shared by the text inputs
   const inputProps = (name: 'title' | 'director' | 'releaseYear' | 'durationMinutes' | 'posterUrl') => ({
-    id: `movie-${name}`, // Unique id (matches the FormField label)
-    name, // Key used by handleChange
-    value: values[name], // Controlled value
-    onChange: handleChange, // Update state
-    'aria-invalid': Boolean(errors[name]), // Accessibility
-    'aria-describedby': errors[name] ? `movie-${name}-error` : undefined, // Link to the error text
-    className: `input ${errors[name] ? 'input-error' : ''}`, // Red border on error
+    id: `movie-${name}`,
+    name,
+    value: values[name],
+    onChange: handleChange,
+    'aria-invalid': Boolean(errors[name]),
+    'aria-describedby': errors[name] ? `movie-${name}-error` : undefined,
+    className: `input ${errors[name] ? 'input-error' : ''}`,
   });
 
   return (
     <form onSubmit={handleSubmit} className="card space-y-5" noValidate>
-      {/* Heading */}
       <h2 className="text-xl font-bold text-white">{movie ? `Edit "${movie.title}"` : 'Add a new movie'}</h2>
 
-      {/* API error */}
       {serverError && <Alert type="error">{serverError}</Alert>}
 
       <div className="grid gap-6 md:grid-cols-[1fr_160px]">
-        {/* ---- Left: text fields ---- */}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <FormField id="movie-title" label="Title *" error={errors.title}>
@@ -151,25 +137,23 @@ export function MovieForm({ genres, movie, onSubmit, onCancel }: MovieFormProps)
           </div>
         </div>
 
-        {/* ---- Right: poster preview ---- */}
         <div className="mx-auto w-40 md:w-full">
           <span className="label">Preview</span>
           <Poster title={values.title || 'New movie'} posterUrl={previewUrl || values.posterUrl} className="rounded-lg" />
         </div>
       </div>
 
-      {/* ---- Genres (toggle chips) ---- */}
       <fieldset>
         <legend className="label">Genres * (1-5)</legend>
         <div className="flex flex-wrap gap-2">
           {genres.map((genre) => {
-            const selected = values.genres.includes(genre); // Is it selected?
+            const selected = values.genres.includes(genre);
             return (
               <button
                 key={genre}
                 type="button"
-                aria-pressed={selected} // Toggle-button semantics
-                onClick={() => toggleGenre(genre)} // Select / unselect
+                aria-pressed={selected}
+                onClick={() => toggleGenre(genre)}
                 className={`rounded-full border px-3 py-1 text-sm transition ${
                   selected ? 'border-amber-400 bg-amber-400 font-semibold text-slate-950' : 'border-slate-700 text-slate-300 hover:border-slate-500'
                 }`}
@@ -182,16 +166,15 @@ export function MovieForm({ genres, movie, onSubmit, onCancel }: MovieFormProps)
         {errors.genres && <p className="field-error">{errors.genres}</p>}
       </fieldset>
 
-      {/* ---- Poster: upload a file OR paste a URL ---- */}
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField id="movie-poster-file" label="Upload poster (JPG, PNG, WEBP, GIF · max 2 MB)" error={errors.posterFile}>
           <div className="flex items-center gap-2">
             <input
-              ref={fileInputRef} // DOM reference (used by clearFile)
+              ref={fileInputRef}
               id="movie-poster-file"
-              type="file" // File picker
-              accept={ALLOWED_POSTER_TYPES.join(',')} // Only show images in the picker
-              onChange={handleFile} // Store the chosen file
+              type="file"
+              accept={ALLOWED_POSTER_TYPES.join(',')}
+              onChange={handleFile}
               className="block w-full text-sm text-slate-400 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-700 file:px-3 file:py-2 file:text-slate-100 hover:file:bg-slate-600"
             />
             {values.posterFile && (
@@ -206,7 +189,6 @@ export function MovieForm({ genres, movie, onSubmit, onCancel }: MovieFormProps)
         </FormField>
       </div>
 
-      {/* ---- Buttons ---- */}
       <div className="flex gap-2">
         <button type="submit" className="btn btn-primary" disabled={submitting}>
           {submitting ? 'Saving...' : movie ? 'Save changes' : 'Add movie'}

@@ -1,6 +1,4 @@
-# -----------------------------------------------------------------------------
 # Files and folders Git must ignore (never committed to GitHub)
-# -----------------------------------------------------------------------------
 
 # Dependencies (re-created with "npm install")
 node_modules/
