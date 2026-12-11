@@ -233,7 +233,7 @@ The [Postman collection](docs/ReelReview.postman_collection.json) has requests f
 ## 10. Project Management Plan
 
 - **Repository**: https://github.com/dinissilvaaa/reelreview
-- **Project board** (Todo, In Progress, Done): https://github.com/dinissilvaaa/reelreview/projects
+- **Project board** (Todo, In Progress, Done): https://github.com/users/dinissilvaaa/projects/3/views/2
 - **Branches**: `main` has the version to deliver and `develop` the work in progress. Changes are made in a separate branch and merged with a pull request.
 
 | Milestone | Tasks |
