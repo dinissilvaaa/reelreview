@@ -1,20 +1,15 @@
-// ============================================================================
-// utils/files.ts
-// Helpers to delete poster images stored in the /uploads folder.
-// ============================================================================
-
-import fs from 'node:fs/promises'; // Promise-based file system API
-import path from 'node:path'; // Safe path manipulation
-import { UPLOADS_DIR } from '../middleware/upload'; // Absolute path of the uploads folder
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { UPLOADS_DIR } from '../middleware/upload';
 
 /**
  * Deletes a poster file if (and only if) it was uploaded to this server.
  * External URLs (https://...) are ignored. Missing files are ignored too.
  */
 export async function deleteLocalPoster(posterUrl?: string): Promise<void> {
-  if (!posterUrl || !posterUrl.startsWith('/uploads/')) return; // Not one of our files -> nothing to do
+  if (!posterUrl || !posterUrl.startsWith('/uploads/')) return;
   const fileName = path.basename(posterUrl); // basename() strips any "../" -> prevents path traversal attacks
-  await fs.unlink(path.join(UPLOADS_DIR, fileName)).catch(() => undefined); // Delete, ignoring "file not found"
+  await fs.unlink(path.join(UPLOADS_DIR, fileName)).catch(() => undefined);
 }
 
 /**
@@ -22,6 +17,6 @@ export async function deleteLocalPoster(posterUrl?: string): Promise<void> {
  * validation after the upload, so we do not keep orphan images).
  */
 export async function removeUploadedFile(file?: Express.Multer.File): Promise<void> {
-  if (!file) return; // No file in this request
-  await fs.unlink(file.path).catch(() => undefined); // Delete, ignoring "file not found"
+  if (!file) return;
+  await fs.unlink(file.path).catch(() => undefined);
 }
