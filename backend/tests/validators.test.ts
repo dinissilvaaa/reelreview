@@ -1,100 +1,95 @@
-// ============================================================================
-// tests/validators.test.ts
-// UNIT tests: pure functions, no database or HTTP involved.
-// ============================================================================
-
-import { describe, expect, it } from 'vitest'; // Test API
+import { describe, expect, it } from 'vitest';
 import {
-  normalizeMovieInput, // Converts raw bodies into typed data
-  validateLoginInput, // Login body rules
-  validateMovieInput, // Movie rules
-  validateRegisterInput, // Register body rules
-  validateReviewInput, // Review rules
+  normalizeMovieInput,
+  validateLoginInput,
+  validateMovieInput,
+  validateRegisterInput,
+  validateReviewInput,
 } from '../src/utils/validators';
-import { escapeRegex, parsePositiveInt } from '../src/utils/query'; // Query helpers
+import { escapeRegex, parsePositiveInt } from '../src/utils/query';
 
 describe('validateRegisterInput', () => {
   it('accepts a valid registration', () => {
-    const errors = validateRegisterInput({ username: 'john_doe', email: 'john@example.com', password: 'secret123' }); // Good data
-    expect(errors).toEqual([]); // No errors
+    const errors = validateRegisterInput({ username: 'john_doe', email: 'john@example.com', password: 'secret123' });
+    expect(errors).toEqual([]);
   });
 
   it('rejects a bad email, short username and weak password', () => {
-    const errors = validateRegisterInput({ username: 'jo', email: 'not-an-email', password: 'short' }); // Three problems
-    expect(errors).toHaveLength(3); // One message per problem
+    const errors = validateRegisterInput({ username: 'jo', email: 'not-an-email', password: 'short' });
+    expect(errors).toHaveLength(3);
   });
 
   it('rejects non-string values (NoSQL injection attempt)', () => {
     const errors = validateRegisterInput({ username: 'john', email: { $gt: '' }, password: 'secret123' }); // Object instead of string
-    expect(errors).toContain('A valid email address is required'); // Blocked
+    expect(errors).toContain('A valid email address is required');
   });
 });
 
 describe('validateLoginInput', () => {
   it('requires email and password', () => {
-    expect(validateLoginInput({})).toEqual(['Email is required', 'Password is required']); // Both missing
+    expect(validateLoginInput({})).toEqual(['Email is required', 'Password is required']);
   });
 });
 
 describe('normalizeMovieInput + validateMovieInput', () => {
   it('converts multipart form strings into proper types', () => {
-    const input = normalizeMovieInput({ title: ' Up ', releaseYear: '2009', durationMinutes: '96', genres: 'Animation, Family' }); // Strings from a form
-    expect(input).toEqual({ title: 'Up', releaseYear: 2009, durationMinutes: 96, genres: ['Animation', 'Family'] }); // Typed values
+    const input = normalizeMovieInput({ title: ' Up ', releaseYear: '2009', durationMinutes: '96', genres: 'Animation, Family' });
+    expect(input).toEqual({ title: 'Up', releaseYear: 2009, durationMinutes: 96, genres: ['Animation', 'Family'] });
   });
 
   it('accepts genres sent as a JSON array string', () => {
-    expect(normalizeMovieInput({ genres: '["Drama","War"]' }).genres).toEqual(['Drama', 'War']); // Parsed JSON
+    expect(normalizeMovieInput({ genres: '["Drama","War"]' }).genres).toEqual(['Drama', 'War']);
   });
 
   it('reports every missing required field when creating', () => {
-    const errors = validateMovieInput({}); // Empty movie
+    const errors = validateMovieInput({});
     expect(errors).toEqual(
       expect.arrayContaining(['Title is required', 'Description is required', 'Director is required', 'Choose between 1 and 5 genres']),
-    ); // All required fields reported
+    );
   });
 
   it('only checks the fields that are sent when updating (partial)', () => {
-    expect(validateMovieInput({ title: 'New title' }, { partial: true })).toEqual([]); // Other fields not required
+    expect(validateMovieInput({ title: 'New title' }, { partial: true })).toEqual([]);
   });
 
   it('rejects unknown genres and impossible years', () => {
     const errors = validateMovieInput(
       normalizeMovieInput({ title: 'X', description: 'Long enough text', director: 'Y', releaseYear: 1700, genres: ['Drama', 'Cooking'] }),
-    ); // Bad year + bad genre
-    expect(errors.some((error) => error.startsWith('Release year'))).toBe(true); // Year rejected
-    expect(errors).toContain('Invalid genre(s): Cooking'); // Genre rejected by name
+    );
+    expect(errors.some((error) => error.startsWith('Release year'))).toBe(true);
+    expect(errors).toContain('Invalid genre(s): Cooking');
   });
 
   it('only accepts http(s) poster URLs', () => {
-    const base = { title: 'X', description: 'Long enough text', director: 'Y', releaseYear: 2000, genres: ['Drama'] }; // Valid movie
-    expect(validateMovieInput({ ...base, posterUrl: 'javascript:alert(1)' })).toContain('Poster URL must start with http:// or https://'); // Dangerous URL
-    expect(validateMovieInput({ ...base, posterUrl: 'https://example.com/poster.jpg' })).toEqual([]); // Normal URL
+    const base = { title: 'X', description: 'Long enough text', director: 'Y', releaseYear: 2000, genres: ['Drama'] };
+    expect(validateMovieInput({ ...base, posterUrl: 'javascript:alert(1)' })).toContain('Poster URL must start with http:// or https://');
+    expect(validateMovieInput({ ...base, posterUrl: 'https://example.com/poster.jpg' })).toEqual([]);
   });
 });
 
 describe('validateReviewInput', () => {
   it('accepts a rating with a comment', () => {
-    expect(validateReviewInput({ rating: 4, comment: '  Great!  ' })).toEqual({ errors: [], value: { rating: 4, comment: 'Great!' } }); // Trimmed
+    expect(validateReviewInput({ rating: 4, comment: '  Great!  ' })).toEqual({ errors: [], value: { rating: 4, comment: 'Great!' } });
   });
 
   it.each([0, 6, 3.5, 'abc', null])('rejects the invalid rating %s', (rating) => {
-    expect(validateReviewInput({ rating }).errors).toContain('Rating must be a whole number between 1 and 5'); // Each bad value fails
+    expect(validateReviewInput({ rating }).errors).toContain('Rating must be a whole number between 1 and 5');
   });
 
   it('rejects comments longer than 1000 characters', () => {
-    expect(validateReviewInput({ rating: 3, comment: 'a'.repeat(1001) }).errors).toContain('Comment must have at most 1000 characters'); // Too long
+    expect(validateReviewInput({ rating: 3, comment: 'a'.repeat(1001) }).errors).toContain('Comment must have at most 1000 characters');
   });
 });
 
 describe('query helpers', () => {
   it('escapes regular-expression characters', () => {
-    expect(escapeRegex('a.b*(c)')).toBe('a\\.b\\*\\(c\\)'); // Special characters escaped
+    expect(escapeRegex('a.b*(c)')).toBe('a\\.b\\*\\(c\\)');
   });
 
   it('parses positive integers with a fallback and a maximum', () => {
-    expect(parsePositiveInt('3', 1, 50)).toBe(3); // Normal value
-    expect(parsePositiveInt('-2', 1, 50)).toBe(1); // Negative -> fallback
-    expect(parsePositiveInt('999', 1, 50)).toBe(50); // Too big -> max
-    expect(parsePositiveInt(undefined, 12, 50)).toBe(12); // Missing -> fallback
+    expect(parsePositiveInt('3', 1, 50)).toBe(3);
+    expect(parsePositiveInt('-2', 1, 50)).toBe(1);
+    expect(parsePositiveInt('999', 1, 50)).toBe(50);
+    expect(parsePositiveInt(undefined, 12, 50)).toBe(12);
   });
 });
