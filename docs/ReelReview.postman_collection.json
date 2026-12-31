@@ -190,7 +190,7 @@
                 { "key": "director", "value": "Postman", "type": "text" },
                 { "key": "releaseYear", "value": "2024", "type": "text" },
                 { "key": "genres", "value": "Comedy,Family", "type": "text" },
-                { "key": "poster", "type": "file", "src": [], "description": "Choose a JPG/PNG/WEBP/GIF (max 2 MB) before sending" }
+                { "key": "poster", "type": "file", "src": [], "description": "Choose a real JPG/PNG/WEBP/GIF image (max 2 MB, 100 to 5000 pixels per side) before sending" }
               ]
             }
           },

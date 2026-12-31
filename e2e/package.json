@@ -4,6 +4,9 @@
   "version": "1.0.0",
   "description": "End-to-end smoke test: drives a real Chrome/Edge browser through the main user flows",
   "type": "commonjs",
+  "engines": {
+    "node": "^24.15.0"
+  },
   "scripts": {
     "test": "node smoke-test.cjs"
   },
