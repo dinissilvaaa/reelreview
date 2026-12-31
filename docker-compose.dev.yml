@@ -1,0 +1,9 @@
+# OPTIONAL, for development only: runs just the database in Docker and lets
+# "npm run dev" reach it. The port is only open on this computer (127.0.0.1).
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d mongo
+services:
+  mongo:
+    ports:
+      - "127.0.0.1:27017:27017"
+    networks:
+      - web # An "internal" network cannot publish ports
