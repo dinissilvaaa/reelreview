@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import app from '../src/app';
 import { Movie } from '../src/models/Movie';
 import { Review } from '../src/models/Review';
+import { User } from '../src/models/User';
 import { createTestMovie, createUserWithToken, useTestDatabase } from './helpers';
 
 useTestDatabase();
@@ -36,6 +37,27 @@ describe('PATCH /api/users/:id/role', () => {
     const target = await createUserWithToken('user');
     expect((await request(app).patch(`/api/users/${target.user._id}/role`).set('Authorization', admin.authHeader).send({ role: 'king' })).status).toBe(400);
     expect((await request(app).patch(`/api/users/${admin.user._id}/role`).set('Authorization', admin.authHeader).send({ role: 'user' })).status).toBe(400);
+  });
+});
+
+describe('self-protection of administrators', () => {
+  it('cannot be bypassed by writing the id in upper case (400)', async () => {
+    const admin = await createUserWithToken('admin');
+    const id = admin.user._id.toString().toUpperCase();
+    expect(id).not.toBe(admin.user._id.toString());
+
+    const role = await request(app).patch(`/api/users/${id}/role`).set('Authorization', admin.authHeader).send({ role: 'user' });
+    const remove = await request(app).delete(`/api/users/${id}`).set('Authorization', admin.authHeader);
+    expect([role.status, remove.status]).toEqual([400, 400]);
+    expect((await User.findById(admin.user._id))?.role).toBe('admin');
+  });
+
+  it('still lets an admin manage another admin, whatever the case of the id (200)', async () => {
+    const admin = await createUserWithToken('admin');
+    const other = await createUserWithToken('admin');
+    const id = other.user._id.toString().toUpperCase();
+    expect((await request(app).patch(`/api/users/${id}/role`).set('Authorization', admin.authHeader).send({ role: 'user' })).status).toBe(200);
+    expect((await request(app).delete(`/api/users/${id}`).set('Authorization', admin.authHeader)).status).toBe(200);
   });
 });
 

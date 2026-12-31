@@ -15,7 +15,7 @@
     "test": "vitest run"
   },
   "engines": {
-    "node": ">=20.19"
+    "node": "^24.15.0"
   },
   "keywords": [
     "movies",
@@ -35,7 +35,8 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.4",
     "morgan": "^1.12.1",
-    "multer": "^2.5.0"
+    "multer": "^2.5.0",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",

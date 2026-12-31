@@ -6,6 +6,7 @@ import { isUserRole } from '../constants/roles';
 import { HttpError } from '../utils/HttpError';
 import { toPublicUser } from '../utils/serializers';
 import { updateMovieRating } from '../utils/movieStats';
+import { isSameId } from '../utils/ids';
 import { getAuthUser } from '../middleware/auth';
 
 // GET /api/users (admin)
@@ -38,7 +39,7 @@ export async function updateUserRole(req: Request, res: Response, next: NextFunc
     const role: unknown = req.body?.role;
 
     if (!isUserRole(role)) throw new HttpError(400, 'Role must be "user" or "admin"');
-    if (req.params.id === admin.id) throw new HttpError(400, 'You cannot change your own role'); // Avoid locking yourself out
+    if (isSameId(String(req.params.id), admin.id)) throw new HttpError(400, 'You cannot change your own role'); // Avoid locking yourself out
 
     const user = await User.findByIdAndUpdate(
       req.params.id,
@@ -53,19 +54,29 @@ export async function updateUserRole(req: Request, res: Response, next: NextFunc
   }
 }
 
+// Deletes the reviews one by one, so every affected movie is known, then fixes the ratings
+async function deleteReviewsOfUser(userId: Types.ObjectId): Promise<void> {
+  const movieIds = new Set<string>();
+  let review = await Review.findOneAndDelete({ user: userId });
+  while (review) {
+    movieIds.add(review.movie.toString());
+    review = await Review.findOneAndDelete({ user: userId });
+  }
+  await Promise.all([...movieIds].map((movieId) => updateMovieRating(movieId)));
+}
+
 // DELETE /api/users/:id (admin)
 export async function deleteUser(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const admin = getAuthUser(req);
-    if (req.params.id === admin.id) throw new HttpError(400, 'You cannot delete your own account');
+    if (isSameId(String(req.params.id), admin.id)) throw new HttpError(400, 'You cannot delete your own account');
 
     const user = await User.findById(req.params.id);
     if (!user) throw new HttpError(404, 'User not found');
 
-    const movieIds: Types.ObjectId[] = await Review.distinct('movie', { user: user._id });
-    await Review.deleteMany({ user: user._id });
-    await Promise.all(movieIds.map((movieId) => updateMovieRating(movieId)));
+    await deleteReviewsOfUser(user._id);
     await user.deleteOne();
+    await deleteReviewsOfUser(user._id); // Reviews written while the account was being deleted
 
     res.status(200).json({ message: 'User deleted successfully', id: user._id });
   } catch (error) {

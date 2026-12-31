@@ -13,6 +13,7 @@ export interface IMovie {
   posterUrl: string;
   averageRating: number;
   reviewCount: number;
+  ratingVersion?: number;
   createdBy?: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -73,6 +74,11 @@ const movieSchema = new Schema<IMovie>(
       type: Number,
       default: 0,
       min: 0,
+    },
+    // Goes up on every review change, see utils/movieStats.ts. Internal, never sent to the client
+    ratingVersion: {
+      type: Number,
+      select: false,
     },
     createdBy: {
       type: Schema.Types.ObjectId,

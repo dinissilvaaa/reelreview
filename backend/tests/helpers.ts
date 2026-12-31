@@ -40,6 +40,7 @@ let userCounter = 0;
 export async function createUserWithToken(role: UserRole = 'user') {
   userCounter += 1;
   const user = await User.create({
+    _id: new mongoose.Types.ObjectId(`abcdef${new mongoose.Types.ObjectId().toString().slice(6)}`), // Always has letters, needed by the upper case tests
     username: `tester${userCounter}`,
     email: `tester${userCounter}@example.com`,
     password: 'Password123',

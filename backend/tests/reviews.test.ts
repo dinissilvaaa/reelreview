@@ -85,6 +85,24 @@ describe('PUT and DELETE /api/reviews/:id', () => {
     expect(res.status).toBe(403);
   });
 
+  it('does not let an admin edit someone else\'s review (403)', async () => {
+    const movie = await createTestMovie();
+    const author = await createUserWithToken();
+    const admin = await createUserWithToken('admin');
+    const created = await request(app).post(`/api/movies/${movie._id}/reviews`).set('Authorization', author.authHeader).send({ rating: 2 });
+    const res = await request(app).put(`/api/reviews/${created.body.review._id}`).set('Authorization', admin.authHeader).send({ comment: 'Edited by an admin' });
+    expect(res.status).toBe(403);
+  });
+
+  it('forbids a user from deleting someone else\'s review (403)', async () => {
+    const movie = await createTestMovie();
+    const author = await createUserWithToken();
+    const intruder = await createUserWithToken();
+    const created = await request(app).post(`/api/movies/${movie._id}/reviews`).set('Authorization', author.authHeader).send({ rating: 2 });
+    const res = await request(app).delete(`/api/reviews/${created.body.review._id}`).set('Authorization', intruder.authHeader);
+    expect(res.status).toBe(403);
+  });
+
   it('lets an admin delete any review and resets the rating (200)', async () => {
     const movie = await createTestMovie();
     const author = await createUserWithToken();

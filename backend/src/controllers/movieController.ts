@@ -142,6 +142,7 @@ export async function deleteMovie(req: Request, res: Response, next: NextFunctio
 
     await Review.deleteMany({ movie: movie._id });
     await movie.deleteOne();
+    await Review.deleteMany({ movie: movie._id }); // Reviews written while the movie was being deleted
     await deleteLocalPoster(movie.posterUrl);
 
     res.status(200).json({ message: 'Movie deleted successfully', id: movie._id });
